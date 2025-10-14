@@ -1,17 +1,20 @@
 import requests 
 import json
 import pandas as pd
+from time import sleep
+from os import getenv
 
 HEADERS = {
     "Content-Type": "application/json",
-    "X-VTEX-API-AppKey": "Insira a app key",
-    "X-VTEX-API-AppToken": "Insira o token"
+    "X-VTEX-API-AppKey": getenv("VTEX_APP_KEY"),
+    "X-VTEX-API-AppToken": getenv("VTEX_API_TOKEN")
 }
 
-API_URL = "https://americanas.vtexcommercestable.com.br/api/catalog_system/pub/products/search?fq=alternateIds_RefId:sap_"
+# API_URL = "https://americanas.vtexcommercestable.com.br/api/catalog_system/pub/products/search?fq=alternateIds_RefId:sap_"
+API_URL_GET_SKU = "https://americanas.vtexcommercestable.com.br/api/catalog_system/pvt/sku/stockkeepingunitidbyrefid/sap_"
+API_URL_GET_PRODUCT = "https://americanas.vtexcommercestable.com.br/api/catalog_system/pvt/sku/stockkeepingunitbyid/"
 PATH_EXCEL = "./production.xlsx"
 EXPORT = {}
-
 print("starting script")
 
 try:
@@ -22,6 +25,7 @@ try:
 
 except Exception as e:
     print("error in read sheets proccess")
+    print(e)
 
 try: 
     contador = 0
@@ -29,11 +33,19 @@ try:
 
     for sap in sap_list:
         result = {}
-        response = requests.get(f"{API_URL}{sap['ID SAP']}", headers=HEADERS).json()
-        result = {
-            "product_id": response[0]["productId"] if len(response) > 0 else "Not found",
-            "sku_front": response[0]["items"][0]["itemId"] if len(response) > 0 else "Not found"
-        }
+        response = requests.get(f"{API_URL_GET_SKU}{sap['ID SAP']}", headers=HEADERS).json()
+        if (response == "SKU not found"):
+            result = {
+                "product_id": "Not found",
+                "sku_front": "Not found"
+            }
+        else:
+            responseProduct = requests.get(f"{API_URL_GET_PRODUCT}{response}", headers=HEADERS).json()
+            result = {
+                "product_id": responseProduct["ProductId"],
+                "sku_front": responseProduct["Id"]
+            }
+        sleep(1);
         EXPORT[sap["ID SAP"]] = result
         with open("./result.json", "w") as arquivo:
             json.dump(EXPORT, arquivo, indent=4)
